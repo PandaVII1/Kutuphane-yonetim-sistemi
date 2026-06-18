@@ -1,0 +1,64 @@
+version: "3.9"
+
+services:
+
+  # ─── VERİTABANI ────────────────────────────────────────────
+  db:
+    image: mysql:8.3
+    container_name: library_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE:      ${DB_NAME:-library_db}
+      MYSQL_USER:          ${DB_USER:-libraryuser}
+      MYSQL_PASSWORD:      ${DB_PASSWORD:-librarypass}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost",
+             "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-rootpass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── BACKEND (FastAPI / Flask / Spring Boot) ───────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: library_backend
+    restart: unless-stopped
+    environment:
+      DB_HOST:     db
+      DB_PORT:     3306
+      DB_NAME:     ${DB_NAME:-library_db}
+      DB_USER:     ${DB_USER:-libraryuser}
+      DB_PASSWORD: ${DB_PASSWORD:-librarypass}
+      SECRET_KEY:  ${SECRET_KEY:-change_me_in_production}
+      CSV_PATH:    /data/books.csv
+    volumes:
+      # BURASI DÜZELTİLDİ: books_clean.csv olarak ayarlandı
+      - ./books_clean.csv:/data/books.csv:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ─── FRONTEND (Şimdilik Devre Dışı, frontend klasörünü kurunca açacağız) ───
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   container_name: library_frontend
+  #   restart: unless-stopped
+  #   ports:
+  #     - "3000:80"
+  #   depends_on:
+  #     - backend
+
+volumes:
+  db_data:

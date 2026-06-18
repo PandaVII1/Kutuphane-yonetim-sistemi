@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+mysql-connector-python
+pydantic
+python-dotenv
+pyjwt
+passlib
+bcrypt==3.2.2
+pandas
